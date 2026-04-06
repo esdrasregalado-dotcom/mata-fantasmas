@@ -1,0 +1,647 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>Noche de Fantasmas - Edición Kawaii Deluxe</title>
+    <link href="https://fonts.googleapis.com/css2?family=Creepster&family=Nunito:wght@400;700;800&display=swap" rel="stylesheet">
+    <style>
+        body {
+            margin: 0; padding: 0; background-color: #1e1b4b; color: white;
+            font-family: 'Nunito', sans-serif; display: flex; flex-direction: column;
+            align-items: center; justify-content: center; min-height: 100vh;
+            overflow: hidden; touch-action: none; user-select: none;
+        }
+
+        #game-container {
+            position: relative; width: 100%; max-width: 800px; height: 100vh;
+            max-height: 900px; background: #1e1b4b; box-shadow: 0 0 50px rgba(0,0,0,0.8);
+            overflow: hidden;
+        }
+
+        canvas { display: block; width: 100%; height: 100%; }
+
+        #ui-layer {
+            position: absolute; top: 0; left: 0; width: 100%; padding: 10px 15px;
+            box-sizing: border-box; display: flex; justify-content: space-between;
+            pointer-events: none; z-index: 10;
+        }
+
+        .stat-box {
+            background: rgba(43, 33, 90, 0.6); backdrop-filter: blur(4px);
+            padding: 6px 12px; border-radius: 10px; font-size: 0.9rem;
+            font-weight: 800; border: 1px solid rgba(139, 92, 246, 0.4);
+            box-shadow: 0 4px 8px rgba(0,0,0,0.3);
+            text-shadow: 0 1px 2px rgba(0,0,0,0.5);
+            color: #ddd6fe;
+        }
+
+        #score-display span { color: #34d399; font-size: 1.2rem; }
+        #ghost-warning span { color: #a78bfa; font-size: 1.2rem; }
+        
+        .danger-mode { border-color: #ef4444 !important; animation: pulseRed 0.8s infinite; }
+        .danger-mode span { color: #ef4444 !important; }
+
+        @keyframes pulseRed {
+            0%, 100% { box-shadow: 0 0 10px rgba(239, 68, 68, 0.4); transform: scale(1); }
+            50% { box-shadow: 0 0 20px rgba(239, 68, 68, 0.9); transform: scale(1.05); }
+        }
+
+        /* Botón de la bomba de luz */
+        #bomb-btn {
+            pointer-events: auto; /* Para que sea clickeable */
+            cursor: pointer;
+            border-color: #fde047;
+            color: #fef08a;
+            display: none;
+            box-shadow: 0 0 15px rgba(253, 224, 71, 0.5);
+            animation: pulseBomb 1s infinite;
+        }
+        #bomb-btn span { color: #fff; font-size: 1.2rem; }
+        
+        @keyframes pulseBomb {
+            0%, 100% { transform: scale(1); box-shadow: 0 0 15px rgba(253, 224, 71, 0.5); }
+            50% { transform: scale(1.1); box-shadow: 0 0 30px rgba(253, 224, 71, 1); }
+        }
+
+        .screen {
+            position: absolute; top: 0; left: 0; width: 100%; height: 100%;
+            background: radial-gradient(circle at center, rgba(30, 27, 75, 0.85) 0%, rgba(2, 6, 23, 0.95) 100%);
+            display: flex; flex-direction: column; align-items: center;
+            justify-content: center; z-index: 20; text-align: center;
+            padding: 30px; box-sizing: border-box; backdrop-filter: blur(8px);
+        }
+
+        h1 {
+            font-family: 'Creepster', cursive; font-size: 4.5rem; color: #a78bfa;
+            margin-bottom: 5px; text-shadow: 0 0 20px rgba(167, 139, 250, 0.6), 4px 4px 0px #4c1d95;
+            letter-spacing: 3px;
+        }
+
+        h2 {
+            font-family: 'Creepster', cursive; font-size: 4rem; color: #ef4444;
+            margin-bottom: 20px; text-shadow: 0 0 30px rgba(239, 68, 68, 0.8), 3px 3px 0px #7f1d1d;
+        }
+
+        p { font-size: 1.3rem; color: #e2e8f0; max-width: 500px; margin-bottom: 40px; line-height: 1.6; font-weight: 700; }
+
+        button.action-btn {
+            background: linear-gradient(135deg, #a855f7, #7e22ce);
+            color: #fff; border: 2px solid #d8b4fe; padding: 18px 40px; font-size: 1.5rem;
+            border-radius: 50px; cursor: pointer; font-weight: 800;
+            transition: all 0.3s cubic-bezier(0.34, 1.56, 0.64, 1);
+            box-shadow: 0 10px 20px rgba(126, 34, 206, 0.5), inset 0 -4px 0 rgba(0,0,0,0.3);
+            text-transform: uppercase; letter-spacing: 2px;
+        }
+
+        button.action-btn:hover {
+            background: linear-gradient(135deg, #c084fc, #9333ea);
+            transform: translateY(-5px) scale(1.05); box-shadow: 0 15px 30px rgba(126, 34, 206, 0.7), inset 0 -4px 0 rgba(0,0,0,0.3);
+        }
+
+        button.action-btn:active { transform: translateY(2px) scale(0.95); box-shadow: 0 5px 10px rgba(126, 34, 206, 0.4); }
+
+        #final-score { font-size: 3.5rem; color: #34d399; font-weight: 800; text-shadow: 0 0 20px rgba(52, 211, 153, 0.6); display: block; margin-top: 15px; }
+        #game-over-screen { display: none; }
+        
+        .scanlines {
+            position: absolute; top:0; left:0; width:100%; height:100%;
+            background: linear-gradient(rgba(18, 16, 16, 0) 50%, rgba(0, 0, 0, 0.15) 50%);
+            background-size: 100% 4px; pointer-events: none; z-index: 5; opacity: 0.5;
+        }
+    </style>
+</head>
+<body>
+
+    <div id="game-container">
+        <div class="scanlines"></div>
+        <div id="ui-layer">
+            <div class="stat-box" id="score-display">Puntos: <span id="score">0</span></div>
+            <!-- Nuevo Botón para la Luz Central -->
+            <div class="stat-box" id="bomb-btn" title="Presiona para encender la luz central">
+                💡 LUZ CENTRAL (<span id="bomb-count">0</span>)
+            </div>
+            <div class="stat-box" id="ghost-warning">Fantasmas: <span id="ghost-count">0</span> / 5</div>
+        </div>
+        <canvas id="gameCanvas"></canvas>
+
+        <div id="start-screen" class="screen">
+            <h1>Noche de Fantasmas</h1>
+            <p>Al llegar a 15 puntos recibes un dron escudero. ¡Cada 10 puntos extra podrás usar la Luz Central de la habitación para acabar con todos de golpe!</p>
+            <button id="btn-start" class="action-btn">¡A Dormir!</button>
+        </div>
+
+        <div id="game-over-screen" class="screen">
+            <h2>¡Demasiados Fantasmas!</h2>
+            <p>Se amontonaron 5 espíritus en tu cuarto.</p>
+            <p>Puntuación Final: <span id="final-score">0</span></p>
+            <button id="btn-restart" class="action-btn">Intentar otra vez</button>
+        </div>
+    </div>
+
+    <script>
+        const canvas = document.getElementById('gameCanvas');
+        const ctx = canvas.getContext('2d');
+        const uiScore = document.getElementById('score');
+        const uiGhostCount = document.getElementById('ghost-count');
+        const bombBtn = document.getElementById('bomb-btn');
+        const bombCount = document.getElementById('bomb-count');
+        const startScreen = document.getElementById('start-screen');
+        const gameOverScreen = document.getElementById('game-over-screen');
+        const finalScore = document.getElementById('final-score');
+        const ghostWarningBox = document.getElementById('ghost-warning');
+
+        const audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+        
+        function playSound(type) {
+            if(audioCtx.state === 'suspended') audioCtx.resume();
+            const osc = audioCtx.createOscillator();
+            const gain = audioCtx.createGain();
+            osc.connect(gain);
+            gain.connect(audioCtx.destination);
+            const now = audioCtx.currentTime;
+
+            if (type === 'shoot') {
+                osc.type = 'sawtooth';
+                osc.frequency.setValueAtTime(880, now);
+                osc.frequency.exponentialRampToValueAtTime(110, now + 0.1);
+                gain.gain.setValueAtTime(0, now);
+                gain.gain.linearRampToValueAtTime(0.3, now + 0.02);
+                gain.gain.exponentialRampToValueAtTime(0.01, now + 0.15);
+                osc.start(now); osc.stop(now + 0.15);
+            } else if (type === 'spawn') {
+                osc.type = 'sine';
+                osc.frequency.setValueAtTime(200 + Math.random()*100, now);
+                osc.frequency.linearRampToValueAtTime(250, now + 0.4);
+                osc.frequency.linearRampToValueAtTime(150, now + 1.2);
+                gain.gain.setValueAtTime(0, now);
+                gain.gain.linearRampToValueAtTime(0.2, now + 0.4);
+                gain.gain.linearRampToValueAtTime(0, now + 1.2);
+                osc.start(now); osc.stop(now + 1.2);
+            } else if (type === 'kill') {
+                osc.type = 'square';
+                osc.frequency.setValueAtTime(200, now);
+                osc.frequency.exponentialRampToValueAtTime(1200, now + 0.15);
+                gain.gain.setValueAtTime(0.3, now);
+                gain.gain.exponentialRampToValueAtTime(0.01, now + 0.2);
+                osc.start(now); osc.stop(now + 0.2);
+            } else if (type === 'powerup') {
+                // Sonido feliz de conseguir powerup
+                osc.type = 'sine';
+                osc.frequency.setValueAtTime(300, now);
+                osc.frequency.linearRampToValueAtTime(600, now + 0.1);
+                osc.frequency.linearRampToValueAtTime(1200, now + 0.2);
+                gain.gain.setValueAtTime(0, now);
+                gain.gain.linearRampToValueAtTime(0.3, now + 0.1);
+                gain.gain.linearRampToValueAtTime(0, now + 0.5);
+                osc.start(now); osc.stop(now + 0.5);
+            } else if (type === 'switch') {
+                // Sonido masivo al encender la luz
+                osc.type = 'square';
+                osc.frequency.setValueAtTime(100, now);
+                osc.frequency.exponentialRampToValueAtTime(50, now + 0.5);
+                gain.gain.setValueAtTime(0, now);
+                gain.gain.linearRampToValueAtTime(0.8, now + 0.05); // Impacto fuerte
+                gain.gain.exponentialRampToValueAtTime(0.01, now + 1.5);
+                osc.start(now); osc.stop(now + 1.5);
+            } else if (type === 'gameover') {
+                osc.type = 'triangle';
+                osc.frequency.setValueAtTime(200, now);
+                osc.frequency.exponentialRampToValueAtTime(40, now + 2);
+                gain.gain.setValueAtTime(0.5, now);
+                gain.gain.linearRampToValueAtTime(0, now + 2);
+                osc.start(now); osc.stop(now + 2);
+            }
+        }
+
+        // --- ESTADOS Y OBJETOS DEL JUEGO ---
+        let isPlaying = false, score = 0, lastTime = 0, timeSinceLastSpawn = 0;
+        let spawnInterval = 1500; 
+        const MIN_SPAWN_INTERVAL = 450, MAX_GHOSTS = 5;
+        let ghosts = [], particles = [], beams = [];
+        
+        // --- VARIABLES DE NUEVOS PODERES ---
+        let autoLampActive = false;
+        let autoLampCooldown = 0;
+        let bombCharges = 0;
+        let nextBombScore = 25; // 15 + 10 = 25, luego 35, 45...
+        let roomLightIntensity = 0; // Para el flash de la bomba
+
+        function resizeCanvas() {
+            canvas.width = document.getElementById('game-container').clientWidth;
+            canvas.height = document.getElementById('game-container').clientHeight;
+        }
+        window.addEventListener('resize', resizeCanvas);
+        resizeCanvas();
+
+        function spawnParticles(x, y, color) {
+            for(let i=0; i<15; i++) {
+                particles.push({ x: x, y: y, vx: (Math.random() - 0.5) * 10, vy: (Math.random() - 0.5) * 10, life: 1.0, color: color });
+            }
+        }
+
+        function drawRoundedRect(cx, x, y, w, h, r) {
+            cx.beginPath(); cx.moveTo(x+r, y); cx.lineTo(x+w-r, y); cx.quadraticCurveTo(x+w, y, x+w, y+r); 
+            cx.lineTo(x+w, y+h-r); cx.quadraticCurveTo(x+w, y+h, x+w-r, y+h); cx.lineTo(x+r, y+h); 
+            cx.quadraticCurveTo(x, y+h, x, y+h-r); cx.lineTo(x, y+r); cx.quadraticCurveTo(x, y, x+r, y); cx.fill();
+        }
+
+        function initGame() {
+            if(audioCtx.state === 'suspended') audioCtx.resume();
+            score = 0; ghosts = []; particles = []; beams = [];
+            spawnInterval = 1200; timeSinceLastSpawn = 0; isPlaying = true;
+            autoLampActive = false; bombCharges = 0; nextBombScore = 25; roomLightIntensity = 0;
+            
+            uiScore.textContent = score;
+            updateBombUI();
+            updateGhostCountUI();
+            startScreen.style.display = 'none';
+            gameOverScreen.style.display = 'none';
+            lastTime = performance.now();
+            requestAnimationFrame(gameLoop);
+        }
+
+        function incrementScoreAndCheckPowers(amount = 1) {
+            score += amount;
+            uiScore.textContent = score;
+            
+            // Activar Linterna Autónoma (Dron) a los 15 puntos
+            if (score >= 15 && !autoLampActive) {
+                autoLampActive = true;
+                playSound('powerup');
+            }
+
+            // Conseguir cargas de Bomba de Luz cada 10 pts a partir del 25
+            while (score >= nextBombScore) {
+                bombCharges++;
+                nextBombScore += 10;
+                playSound('powerup');
+                updateBombUI();
+            }
+        }
+
+        function updateBombUI() {
+            if (bombCharges > 0) {
+                bombBtn.style.display = 'block';
+                bombCount.textContent = bombCharges;
+            } else {
+                bombBtn.style.display = 'none';
+            }
+        }
+
+        // Activación del Interruptor de Luz (Bomba)
+        bombBtn.addEventListener('click', (e) => {
+            e.preventDefault();
+            e.stopPropagation(); // Evita disparar
+            if (bombCharges > 0 && isPlaying) {
+                bombCharges--;
+                updateBombUI();
+                activateSmartBomb();
+            }
+        });
+        // Soporte touch en móviles para el botón
+        bombBtn.addEventListener('touchstart', (e) => {
+            e.preventDefault(); e.stopPropagation();
+            if (bombCharges > 0 && isPlaying) { bombCharges--; updateBombUI(); activateSmartBomb(); }
+        });
+
+        function activateSmartBomb() {
+            playSound('switch');
+            roomLightIntensity = 1.0; // Pone la habitación blanca
+            const killed = ghosts.length;
+            ghosts.forEach(g => spawnParticles(g.x, g.y, '#fef08a'));
+            ghosts = [];
+            
+            incrementScoreAndCheckPowers(killed); // Sumar puntos por matar todos
+            updateGhostCountUI();
+        }
+
+        function gameLoop(currentTime) {
+            if (!isPlaying) return;
+            const deltaTime = currentTime - lastTime;
+            lastTime = currentTime;
+            update(deltaTime);
+            draw(currentTime);
+            requestAnimationFrame(gameLoop);
+        }
+
+        function update(deltaTime) {
+            // Decaer intensidad de la bomba de luz
+            if (roomLightIntensity > 0) {
+                roomLightIntensity -= deltaTime * 0.001; 
+                if (roomLightIntensity < 0) roomLightIntensity = 0;
+            }
+
+            // Control de Spawn
+            timeSinceLastSpawn += deltaTime;
+            if (timeSinceLastSpawn > spawnInterval) {
+                spawnGhost();
+                timeSinceLastSpawn = 0;
+                if (spawnInterval > MIN_SPAWN_INTERVAL) spawnInterval *= 0.94; 
+            }
+
+            // Movimiento fantasmas
+            ghosts.forEach(g => {
+                g.timeAlive += deltaTime;
+                g.x += Math.sin(g.timeAlive * g.speedX) * g.amplitude;
+                g.y += Math.cos(g.timeAlive * g.speedY) * (g.amplitude * 0.5);
+                if (g.opacity < 0.95) g.opacity += deltaTime * 0.001;
+            });
+
+            // Linterna Dron Autonoma
+            if (autoLampActive) {
+                autoLampCooldown -= deltaTime;
+                if (autoLampCooldown <= 0 && ghosts.length > 0) {
+                    // Buscar fantasma de más abajo (el que está más cerca de la cama)
+                    ghosts.sort((a,b) => b.y - a.y);
+                    const target = ghosts[0];
+                    
+                    playSound('shoot');
+                    beams.push({ x: target.x, y: target.y, life: 1.0, isAuto: true });
+                    spawnParticles(target.x, target.y, '#93c5fd'); 
+                    
+                    // Eliminar fantasma automáticamente
+                    ghosts.splice(0, 1);
+                    incrementScoreAndCheckPowers(); // Sube puntos
+                    playSound('kill');
+                    updateGhostCountUI();
+
+                    autoLampCooldown = 2500; // Dispara cada 2.5 seg
+                }
+            }
+
+            // Decaimiento de Rayos
+            for (let i = beams.length - 1; i >= 0; i--) {
+                beams[i].life -= deltaTime * 0.005;
+                if (beams[i].life <= 0) beams.splice(i, 1);
+            }
+
+            // Particulas
+            for (let i = particles.length - 1; i >= 0; i--) {
+                p = particles[i];
+                p.x += p.vx; p.y += p.vy;
+                p.life -= deltaTime * 0.002;
+                if (p.life <= 0) particles.splice(i, 1);
+            }
+        }
+
+        function draw(time) {
+            ctx.fillStyle = '#1e1b4b'; 
+            ctx.fillRect(0, 0, canvas.width, canvas.height); 
+
+            drawRoom(time);
+            
+            // El jugador devuelve posición de linterna manual y la posición del dron
+            const lights = drawPlayer(time);
+
+            // Efectos de luces (Flashlight Beams)
+            beams.forEach(beam => {
+                ctx.globalCompositeOperation = 'screen';
+                // Si es un rayo automático (isAuto), usamos color más frío/azulado
+                const baseColor = beam.isAuto ? '147, 197, 253' : '253, 230, 138';
+                const midColor = beam.isAuto ? '59, 130, 246' : '217, 119, 6';
+                
+                const rad = ctx.createRadialGradient(beam.x, beam.y, 0, beam.x, beam.y, 160);
+                rad.addColorStop(0, `rgba(${baseColor}, ${beam.life * 0.9})`);
+                rad.addColorStop(0.5, `rgba(${midColor}, ${beam.life * 0.5})`);
+                rad.addColorStop(1, 'rgba(0,0,0,0)');
+                ctx.fillStyle = rad;
+                ctx.beginPath(); ctx.arc(beam.x, beam.y, 160, 0, Math.PI*2); ctx.fill();
+                
+                // Cono direccional (Decidir origen según si es Auto o Manual)
+                const originX = (beam.isAuto && lights.drone) ? lights.drone.x : lights.main.x;
+                const originY = (beam.isAuto && lights.drone) ? lights.drone.y : lights.main.y;
+
+                ctx.fillStyle = `rgba(${baseColor}, ${beam.life * 0.3})`;
+                ctx.beginPath();
+                ctx.moveTo(originX, originY); 
+                ctx.lineTo(beam.x - 80, beam.y + 40);
+                ctx.lineTo(beam.x + 80, beam.y - 40);
+                ctx.fill();
+                ctx.globalCompositeOperation = 'source-over';
+            });
+
+            // Luz Central (Bomba)
+            if (roomLightIntensity > 0) {
+                ctx.globalCompositeOperation = 'screen';
+                ctx.fillStyle = `rgba(255, 255, 200, ${roomLightIntensity})`;
+                ctx.fillRect(0, 0, canvas.width, canvas.height);
+                ctx.globalCompositeOperation = 'source-over';
+            }
+
+            // Dibujar Fantasmas
+            ctx.globalCompositeOperation = 'screen';
+            ghosts.forEach(g => drawGhost(g, time));
+            ctx.globalCompositeOperation = 'source-over';
+
+            // Dibujar Partículas
+            particles.forEach(p => {
+                ctx.fillStyle = p.color;
+                ctx.globalAlpha = p.life;
+                ctx.beginPath(); ctx.arc(p.x, p.y, 4 * p.life, 0, Math.PI*2); ctx.fill();
+            });
+            ctx.globalAlpha = 1.0;
+        }
+
+        function drawRoom(time) {
+            ctx.fillStyle = '#2e2760'; 
+            ctx.fillRect(0, 0, canvas.width, canvas.height * 0.75);
+            ctx.strokeStyle = '#393172'; ctx.lineWidth = 2;
+            for(let i=0; i<canvas.width; i+=40) {
+                ctx.beginPath(); ctx.moveTo(i, 0); ctx.lineTo(i, canvas.height * 0.75); ctx.stroke();
+            }
+
+            ctx.fillStyle = '#1e1b4b'; 
+            ctx.fillRect(0, canvas.height * 0.75, canvas.width, canvas.height * 0.25);
+            
+            const wx = canvas.width / 2 - 120, wy = 40, ww = 240, wh = 200;
+            const skyGrad = ctx.createLinearGradient(0, wy, 0, wy + wh);
+            skyGrad.addColorStop(0, '#1e1b4b'); skyGrad.addColorStop(1, '#0f172a');
+            ctx.fillStyle = skyGrad; ctx.fillRect(wx, wy, ww, wh);
+
+            ctx.shadowBlur = 20; ctx.shadowColor = '#e2e8f0'; ctx.fillStyle = '#f8fafc';
+            ctx.beginPath(); ctx.arc(wx + ww - 60, wy + 70, 45, 0, Math.PI*2); ctx.fill();
+            ctx.shadowBlur = 0; 
+            ctx.fillStyle = '#cbd5e1';
+            ctx.beginPath(); ctx.arc(wx + ww - 70, wy + 60, 8, 0, Math.PI*2); ctx.fill();
+            ctx.beginPath(); ctx.arc(wx + ww - 45, wy + 80, 5, 0, Math.PI*2); ctx.fill();
+
+            ctx.fillStyle = 'white';
+            for(let i=0; i<15; i++) {
+                let sx = wx + 15 + (Math.sin(i*987)*0.5+0.5)*(ww-30);
+                let sy = wy + 15 + (Math.cos(i*654)*0.5+0.5)*(wh-30);
+                ctx.globalAlpha = Math.sin(time/250 + i)*0.5 + 0.5;
+                ctx.beginPath(); ctx.arc(sx, sy, 1.5, 0, Math.PI*2); ctx.fill();
+            }
+            ctx.globalAlpha = 1.0;
+
+            ctx.fillStyle = 'rgba(226, 232, 240, 0.05)';
+            ctx.beginPath(); 
+            ctx.moveTo(wx, wy); ctx.lineTo(wx+ww, wy); 
+            ctx.lineTo(canvas.width, canvas.height); ctx.lineTo(canvas.width/2-150, canvas.height); 
+            ctx.fill();
+
+            ctx.strokeStyle = '#020617'; ctx.lineWidth = 14;
+            ctx.strokeRect(wx, wy, ww, wh);
+            ctx.lineWidth = 7;
+            ctx.beginPath(); ctx.moveTo(wx + ww/2, wy); ctx.lineTo(wx + ww/2, wy + wh);
+            ctx.moveTo(wx, wy + wh/2); ctx.lineTo(wx + ww, wy + wh/2); ctx.stroke();
+        }
+
+        function drawPlayer(time) {
+            const px = canvas.width / 2, py = canvas.height - 120;
+            const breath = Math.sin(time / 450) * 4;
+
+            const glow = ctx.createRadialGradient(px, py, 0, px, py, 200);
+            glow.addColorStop(0, 'rgba(167, 139, 250, 0.3)');
+            glow.addColorStop(1, 'rgba(0,0,0,0)');
+            ctx.fillStyle = glow;
+            ctx.beginPath(); ctx.arc(px, py, 200, 0, Math.PI*2); ctx.fill();
+
+            ctx.fillStyle = '#451a03'; drawRoundedRect(ctx, px - 180, py - 60, 360, 150, 10);
+            ctx.fillStyle = '#78350f'; drawRoundedRect(ctx, px - 170, py - 50, 340, 20, 5);
+
+            ctx.fillStyle = '#f1f5f9'; 
+            drawRoundedRect(ctx, px - 140, py - 35, 120, 75, 20); drawRoundedRect(ctx, px + 20, py - 35, 120, 75, 20);
+
+            ctx.fillStyle = '#3b82f6'; drawRoundedRect(ctx, px - 160, py + 30, 320, canvas.height - py, 15);
+
+            ctx.fillStyle = '#1e3a8a'; ctx.beginPath(); ctx.ellipse(px, py + 50 + breath, 80, 40, 0, 0, Math.PI*2); ctx.fill();
+            ctx.fillStyle = '#0f172a'; ctx.beginPath(); ctx.arc(px - 15, py + breath, 38, 0, Math.PI*2); ctx.fill();
+            ctx.beginPath(); ctx.moveTo(px - 53, py); ctx.quadraticCurveTo(px - 60, py - 30, px - 10, py - 38); ctx.fill();
+            ctx.beginPath(); ctx.moveTo(px + 10, py); ctx.quadraticCurveTo(px + 30, py - 30, px - 10, py - 38); ctx.fill();
+
+            ctx.save(); ctx.translate(px + 50, py + 25 + breath); ctx.rotate(-Math.PI / 4); 
+            ctx.fillStyle = '#fca5a5'; drawRoundedRect(ctx, -12, -35, 24, 70, 12); 
+            ctx.fillStyle = '#94a3b8'; drawRoundedRect(ctx, -15, -45, 30, 80, 5);
+            ctx.fillStyle = '#475569'; drawRoundedRect(ctx, -5, -15, 10, 20, 3);
+            ctx.fillStyle = '#ef4444'; ctx.fillRect(-15, -35, 30, 6);
+            ctx.fillStyle = '#cbd5e1'; ctx.beginPath(); ctx.moveTo(-15, -45); ctx.lineTo(-30, -75); ctx.lineTo(30, -75); ctx.lineTo(15, -45); ctx.fill();
+            ctx.fillStyle = '#fef08a'; ctx.beginPath(); ctx.ellipse(0, -75, 30, 10, 0, 0, Math.PI*2); ctx.fill();
+            ctx.fillStyle = '#fecaca'; ctx.beginPath(); ctx.arc(-17, 10, 8, 0, Math.PI*2); ctx.fill();
+            ctx.beginPath(); ctx.arc(-17, 0, 8, 0, Math.PI*2); ctx.fill(); ctx.beginPath(); ctx.arc(-17, -10, 8, 0, Math.PI*2); ctx.fill();
+            ctx.restore();
+
+            ctx.fillStyle = '#93c5fd'; ctx.beginPath(); ctx.moveTo(px - 160, py + 30);
+            ctx.quadraticCurveTo(px, py + breath + 10, px + 80, py + 50);
+            ctx.lineTo(px + 160, py + 50); ctx.lineTo(px + 160, py + 70); ctx.lineTo(px - 160, py + 70); ctx.fill();
+
+            // Dron Linterna Auxiliar!
+            let dronePos = null;
+            if (autoLampActive) {
+                const dx = px - 90;
+                const dy = py - 90 + Math.sin(time/200)*10; // Elevado para mayor visibilidad
+                ctx.fillStyle = '#1e3a8a';
+                drawRoundedRect(ctx, dx, dy, 30, 20, 5);
+                ctx.fillStyle = '#60a5fa'; ctx.fillRect(dx+5, dy+8, 20, 4);
+                ctx.fillStyle = '#93c5fd'; ctx.beginPath(); ctx.arc(dx + 25, dy + 10, 8, 0, Math.PI*2); ctx.fill();
+                ctx.fillStyle = '#ffffff'; ctx.beginPath(); ctx.arc(dx + 27, dy + 10, 4, 0, Math.PI*2); ctx.fill();
+                dronePos = { x: dx + 27, y: dy + 10 };
+            }
+
+            return { main: { x: px + 85, y: py - 40 + breath }, drone: dronePos };
+        }
+
+        function drawGhost(g, time) {
+            const r = g.radius; ctx.globalAlpha = g.opacity;
+            ctx.shadowColor = '#d8b4fe'; ctx.shadowBlur = 30 + Math.sin(time/150)*15;
+            
+            const ghostGrad = ctx.createRadialGradient(g.x, g.y-r*0.5, 0, g.x, g.y, r*2.2);
+            ghostGrad.addColorStop(0, '#ffffff'); ghostGrad.addColorStop(0.5, '#e9d5ff'); ghostGrad.addColorStop(1, 'rgba(168, 85, 247, 0)');
+            ctx.fillStyle = ghostGrad;
+            
+            ctx.beginPath(); ctx.arc(g.x, g.y, r, Math.PI, 0); 
+            const waves = 4; let currentX = g.x + r; const stepX = (r * 2) / waves;
+            for(let i=0; i<waves; i++) {
+                ctx.quadraticCurveTo(currentX - stepX/2, g.y + r*1.6 + Math.sin(time/180 + i)*12, currentX - stepX, g.y + r);
+                currentX -= stepX;
+            }
+            ctx.lineTo(g.x - r, g.y); ctx.fill(); ctx.shadowBlur = 0; 
+            ctx.fillStyle = '#e9d5ff'; const armSway = Math.sin(time / 250) * (r*0.3);
+            ctx.beginPath(); ctx.ellipse(g.x - r*1.1 - armSway*0.3, g.y + armSway, r*0.35, r*0.2, -Math.PI/6, 0, Math.PI*2); ctx.fill();
+            ctx.beginPath(); ctx.ellipse(g.x + r*1.1 + armSway*0.3, g.y - armSway, r*0.35, r*0.2, Math.PI/6, 0, Math.PI*2); ctx.fill();
+
+            ctx.fillStyle = '#2e1065'; const eyeOscil = Math.sin(time/300) * 3;
+            ctx.beginPath(); ctx.ellipse(g.x - r*0.35, g.y - r*0.2 + eyeOscil, r*0.25, r*0.35, 0, 0, Math.PI*2); ctx.fill();
+            ctx.beginPath(); ctx.ellipse(g.x + r*0.35, g.y - r*0.2 + eyeOscil, r*0.25, r*0.35, 0, 0, Math.PI*2); ctx.fill();
+            ctx.fillStyle = '#ffffff';
+            ctx.beginPath(); ctx.arc(g.x - r*0.35 + r*0.08, g.y - r*0.35 + eyeOscil, r*0.09, 0, Math.PI*2); ctx.fill();
+            ctx.beginPath(); ctx.arc(g.x - r*0.35 - r*0.08, g.y - r*0.15 + eyeOscil, r*0.04, 0, Math.PI*2); ctx.fill();
+            ctx.beginPath(); ctx.arc(g.x + r*0.35 + r*0.08, g.y - r*0.35 + eyeOscil, r*0.09, 0, Math.PI*2); ctx.fill();
+            ctx.beginPath(); ctx.arc(g.x + r*0.35 - r*0.08, g.y - r*0.15 + eyeOscil, r*0.04, 0, Math.PI*2); ctx.fill();
+
+            ctx.fillStyle = '#2e1065'; ctx.beginPath(); ctx.ellipse(g.x, g.y + r*0.3 + eyeOscil, r*0.12, r*0.15 + Math.sin(time/200)*r*0.08, 0, 0, Math.PI*2); ctx.fill();
+            ctx.fillStyle = 'rgba(244, 114, 182, 0.4)'; ctx.beginPath(); ctx.ellipse(g.x - r*0.6, g.y + r*0.1 + eyeOscil, r*0.15, r*0.08, -0.2, 0, Math.PI*2); ctx.fill();
+            ctx.beginPath(); ctx.ellipse(g.x + r*0.6, g.y + r*0.1 + eyeOscil, r*0.15, r*0.08, 0.2, 0, Math.PI*2); ctx.fill();
+        }
+
+        function spawnGhost() {
+            playSound('spawn');
+            const r = 35 + Math.random() * 15;
+            ghosts.push({
+                x: r + Math.random() * (canvas.width - r*2), y: r + 40 + Math.random() * (canvas.height*0.45),
+                radius: r, opacity: 0, timeAlive: 0, speedX: 0.001 + Math.random()*0.002, speedY: 0.002 + Math.random()*0.002, amplitude: 1 + Math.random() * 3
+            });
+            updateGhostCountUI();
+            if (ghosts.length >= MAX_GHOSTS) gameOver();
+        }
+
+        function updateGhostCountUI() {
+            uiGhostCount.textContent = ghosts.length;
+            if (ghosts.length >= 4) { // Ahora empieza a avisar en peligro al 4 (límite 5)
+                ghostWarningBox.classList.add('danger-mode');
+            } else {
+                ghostWarningBox.classList.remove('danger-mode');
+            }
+        }
+
+        function handleInteraction(e) {
+            if (!isPlaying) return;
+            e.preventDefault();
+            
+            const rect = canvas.getBoundingClientRect();
+            let cx = e.type === 'touchstart' ? e.touches[0].clientX : e.clientX;
+            let cy = e.type === 'touchstart' ? e.touches[0].clientY : e.clientY;
+            cx -= rect.left; cy -= rect.top;
+
+            playSound('shoot');
+            beams.push({ x: cx, y: cy, life: 1.0, isAuto: false });
+            spawnParticles(cx, cy, '#fde047'); 
+
+            let hit = false;
+            for (let i = ghosts.length - 1; i >= 0; i--) {
+                const g = ghosts[i];
+                if (Math.hypot(cx - g.x, cy - g.y) <= g.radius + 40) { 
+                    spawnParticles(g.x, g.y, '#e9d5ff'); 
+                    ghosts.splice(i, 1);
+                    hit = true; 
+                    playSound('kill');
+                    incrementScoreAndCheckPowers(); // Checkeamos todos los poderes al sumar
+                    
+                    uiScore.style.transform = 'scale(1.5)';
+                    setTimeout(() => uiScore.style.transform = 'scale(1)', 150);
+                    break;
+                }
+            }
+            if (hit) updateGhostCountUI();
+        }
+
+        function gameOver() {
+            isPlaying = false;
+            playSound('gameover');
+            finalScore.textContent = score;
+            gameOverScreen.style.display = 'flex';
+        }
+
+        canvas.addEventListener('mousedown', handleInteraction);
+        canvas.addEventListener('touchstart', handleInteraction, { passive: false });
+        document.getElementById('btn-start').addEventListener('click', () => {
+            document.documentElement.requestFullscreen().catch(e => console.log('Fullscreen no soportado.'));
+            initGame();
+        });
+        document.getElementById('btn-restart').addEventListener('click', initGame);
+
+        resizeCanvas(); drawRoom(0); drawPlayer(0);
+    </script>
+</body>
+</html>
